@@ -1,0 +1,11 @@
+#home .journey{max-height:92vh;overflow:auto;width:min(420px,94vw);display:flex;flex-direction:column;gap:14px}
+  #home h2,#home h3,#home p{margin:0} #home .col{display:flex;flex-direction:column;gap:10px}
+  #home .week{display:flex;gap:4px} #home .week div{flex:1;text-align:center;font-size:.68rem;padding:6px 0;border-radius:8px;background:var(--surface-2)}
+  #home .week .today{background:var(--accent);color:#fff} [data-skin="contrast"] #home .week .today{color:#000}
+  #home .path{display:grid;gap:8px} #home .path button{display:flex;align-items:center;gap:8px;text-align:left}
+  #home .path span{flex:none;width:24px;height:24px;border-radius:50%;background:var(--surface-2);display:grid;place-items:center}
+  #home .path .done span{background:var(--success);color:var(--surface)} #home .path .next{border:2px solid var(--accent)}
+  @media (min-width:780px){
+    #home .journey{display:grid;grid-template-columns:1fr 1.25fr;gap:28px;align-items:start;width:min(820px,94vw);max-width:none}
+    #home .path{grid-template-columns:1fr 1fr}
+  }

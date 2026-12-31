@@ -1,0 +1,207 @@
+  <!DOCTYPE html>
+  <html lang="en">
+  <head><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Sudoku Studio Pro</title>
+  <meta name="claude:search" content="A Sudoku game with Easy to Extreme puzzles and a Daily Challenge. Players fill the grid, pencil in notes, ask for step-by-step logic hints and track their statistics. They can also practise solving techniques one at a time. It has light, dark, sepia, high contrast, color-blind, forest and ocean themes.">
+  <link rel="stylesheet" href="css/base.css">
+  </head>
+  <body>
+  
+  <header>
+    <div class="brand">
+      <h1>Sudoku Studio Pro</h1>
+      <span class="autosave-pill" id="saveStatus">Auto-saved</span>
+    </div>
+    <button id="menuBtn">Menu</button>
+    <div class="top-actions">
+      <div class="toolbar-group"><span class="toolbar-label">Appearance</span>
+      <select id="themeSelect" title="Color Theme">
+        <option value="light">Light Theme</option>
+        <option value="dark">Dark Theme</option>
+        <option value="sepia">Warm Sepia</option>
+        <option value="contrast">High Contrast</option>
+        <option value="colorblind">Color-Blind Friendly</option>
+        <option value="forest">Forest</option>
+        <option value="ocean">Ocean</option>
+      </select>
+      <button id="fontToggleBtn" title="Toggle Larger Fonts">Font: Normal</button>
+      </div><div class="toolbar-group"><span class="toolbar-label">Tools</span>
+      <button id="statsBtn">Stats</button>
+      <button id="ioBtn">Import / Export</button>
+      <button id="guideBtn">Techniques</button>
+      <button id="practiceBtn">Practice</button>
+      </div>
+    </div>
+  </header>
+  
+  <div class="diff-bar">
+    <div class="diff-tabs" id="diffTabs"><span class="toolbar-label" style="align-self:center">Game</span>
+      <button data-diff="Easy">Easy</button>
+      <button data-diff="Medium">Medium</button>
+      <button data-diff="Hard">Hard</button>
+      <button data-diff="Expert">Expert</button>
+      <button data-diff="Extreme">Extreme</button>
+      <button data-diff="Daily">Daily Challenge</button>
+    </div>
+    <div class="status-strip">
+      <div class="status-item clickable-stat" id="mistakeToggle" title="Click to toggle 3-mistake limit">
+        Mistakes: <span id="mistakeCount">0/3</span>
+      </div>
+      <div class="status-item">
+        <span id="timerDisplay">00:00</span>
+        <button id="pauseBtn" style="padding:3px 8px;">Pause</button>
+      </div>
+      <button class="primary" id="newGameBtn">New Game</button>
+    </div>
+  </div>
+  
+  <div id="practiceBar" hidden>
+    <span id="practiceText" aria-live="polite"></span>
+    <button id="practiceNext">Next position</button>
+    <button id="practiceBack" class="primary">Back to my game</button>
+  </div>
+  <div class="main-layout">
+    <div class="board-wrap">
+      <div class="board" id="board"></div>
+      <div class="pause-overlay" id="pauseOverlay">
+        <h2 id="overlayTitle">Game Paused</h2>
+        <p id="overlaySub">Timer stopped while paused.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;" id="overlayActions">
+          <button class="primary" id="resumeBtn">Resume Game</button>
+        </div>
+      </div>
+    </div>
+  
+    <div class="side-panel">
+      <div class="tool-row">
+        <button class="tool-btn" id="undoBtn"><span>Undo</span><small>(Ctrl+Z)</small></button>
+        <button class="tool-btn" id="redoBtn"><span>Redo</span><small>(Ctrl+Y)</small></button>
+        <button class="tool-btn" id="eraseBtn"><span>Erase</span><small>(Del)</small></button>
+        <button class="tool-btn" id="notesBtn"><span>Notes: OFF</span><small>(N)</small></button>
+        <button class="tool-btn" id="hintBtn"><span>Logic Hint</span><small>(H)</small></button>
+      </div>
+  
+      <div class="hint-box" id="hintBox">
+        <div class="hint-header"><span id="hintTitle">Hint</span><button id="closeHintBtn" style="padding:2px 7px;">&times;</button></div>
+        <ol class="assistant-steps" id="assistantSteps" aria-live="polite"></ol>
+        <div class="hint-legend" id="hintLegend">Highlighted digits form the pattern. Struck-through digits can be removed.</div>
+        <div class="assistant-controls">
+          <button id="assistantPrevBtn">Previous</button>
+          <button id="assistantNextBtn">Next</button>
+          <button id="assistantApplyBtn" class="primary">Apply step</button>
+        </div>
+      </div>
+  
+      <div class="numpad" id="numpad"></div>
+      <div class="card progress-card" aria-live="polite">
+        <div class="progress-head"><span>Puzzle progress</span><span id="progressPercent">0%</span></div>
+        <div class="progress-track" role="progressbar" aria-label="Puzzle progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressTrack"><div class="progress-fill" id="progressFill"></div></div>
+        <div class="progress-meta" id="progressMeta">0 correct · 0 remaining</div>
+      </div>
+      <div class="card">
+        <h3>Quick Actions &amp; Modes</h3>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <button id="autoNotesBtn">Fill Candidate Notes</button>
+          <button id="numFirstBtn">Input: Cell-First</button>
+          <button id="clearBtn" title="Undo brings everything back">Clear Entries</button>
+          <button id="finishBtn" class="primary" hidden>Finish Puzzle</button>
+        </div>
+        <p style="margin:8px 0 0;color:var(--text-muted);font-size:0.8rem;">
+          Shortcuts: <b>Arrows/WASD</b> move &bull; <b>1–9</b> input &bull; <b>N</b> notes &bull; <b>H</b> hint &bull; <b>Space</b> pause
+        </p>
+      </div>
+    </div>
+  </div>
+  
+  <!-- Stats Modal -->
+  <div class="modal-backdrop" id="statsModal">
+    <div class="modal">
+      <h2>Player Statistics</h2>
+      <p id="streakSummary" style="font-weight:600;"></p>
+      <table>
+        <thead>
+          <tr><th>Difficulty</th><th>Played</th><th>Won</th><th>Win %</th><th>Best</th><th>Avg</th></tr>
+        </thead>
+        <tbody id="statsBody"></tbody>
+      </table>
+      <div style="display:flex;justify-content:space-between;margin-top:12px;">
+        <button id="resetStatsBtn">Reset Stats</button>
+        <button class="primary" onclick="closeModals()">Close</button>
+      </div>
+    </div>
+  </div>
+  
+  <!-- Import / Export Modal -->
+  <div class="modal-backdrop" id="ioModal">
+    <div class="modal">
+      <h2>Import / Export 81-Char Puzzle</h2>
+      <p style="font-size:0.85rem;color:var(--text-muted);">Share or load any 81-character string (use 0 or . for blanks).</p>
+      <label><strong>Puzzle String (starting clues):</strong></label>
+      <textarea id="exportArea" readonly></textarea>
+      <button id="copyExportBtn">Copy String</button>
+      <hr style="border:0;border-top:1px solid var(--border);margin:14px 0;">
+      <label><strong>Paste Puzzle to Load:</strong></label>
+      <textarea id="importArea" placeholder="Paste 81 digits (0-9 or .)"></textarea>
+      <div style="display:flex;justify-content:space-between;">
+        <button class="primary" id="loadImportBtn">Load Puzzle</button>
+        <button onclick="closeModals()">Close</button>
+      </div>
+    </div>
+  </div>
+  
+  <!-- Techniques Guide Modal -->
+  <div class="modal-backdrop" id="guideModal">
+    <div class="modal">
+      <h2>Logic Hint Techniques Supported</h2>
+      <p><strong>1. Naked Single:</strong> A cell has only one possible candidate digit left after checking its row, column, and 3&times;3 box.</p>
+      <p><strong>2. Hidden Single:</strong> Within a row, column, or 3&times;3 box, a digit can only fit into one single cell.</p>
+      <p><strong>3. Pointing Pair / Triple (Locked Candidates):</strong> When all candidates for a digit inside a 3&times;3 box lie along the same row or column, that digit can be eliminated from the rest of that row or column outside the box.</p>
+      <p><strong>4. Naked Pair:</strong> When two cells in the same row, column, or box contain the exact same two candidates (e.g., {3, 7}), those two digits can be eliminated from all other cells in that house.</p>
+      <div style="max-height:35vh;overflow:auto">
+        <p><strong>5. Box-Line Reduction:</strong> All spots for a digit in a row or column fall in one box, so remove it from the rest of that box.</p>
+        <p><strong>6. Hidden Pair / Triple:</strong> Two or three digits fit only in the same two or three cells of a house, so those cells lose their other candidates.</p>
+        <p><strong>7. Naked Triple:</strong> Three cells in a house share only three candidates, so remove those digits elsewhere in the house.</p>
+        <p><strong>8. X-Wing:</strong> A digit has two spots in each of two rows, in the same two columns. Remove it from the rest of those columns (or the reverse).</p>
+        <p><strong>9. XY-Wing:</strong> A two-candidate pivot sees two two-candidate pincers. Any cell seeing both pincers loses their shared digit.</p>
+        <p><strong>10. Swordfish:</strong> The X-Wing idea across three rows and three columns.</p>
+        <p><strong>11. Skyscraper:</strong> Two row or column strong links share one cover line. The two opposite endpoints force an elimination in cells that see both.</p>
+        <p><strong>12. Two-String Kite:</strong> A row strong link and column strong link connect inside a box, creating a forced endpoint pair.</p>
+        <p><strong>13. Simple Coloring:</strong> Alternate colors along strong links to find contradictions or candidates that see both colors.</p>
+        <p><strong>14. W-Wing:</strong> Two cells with the same pair of candidates connect through a strong link on one digit, allowing elimination of the other digit from common peers.</p>
+        <p><strong>15. XY-Chain:</strong> A chain of bivalue cells passes implications between matching candidates. A shared endpoint candidate can be removed from cells seeing both ends.</p>
+        <p><strong>16. AIC (Type 1):</strong> Alternating strong and weak inference links between individual candidates. When two same-digit endpoints cannot both be false, that digit is eliminated from cells seeing both endpoints. Searches chains up to seven links.</p>
+        <p><strong>17. AIC (Type 2):</strong> Different-digit endpoints: if they share a cell, remove other digits from it; if their cells see each other, remove the opposite endpoint digit where present. Chains start and end with strong links.</p>
+      </div>
+      <div style="text-align:right;margin-top:12px;">
+        <button class="primary" onclick="closeModals()">Got It</button>
+      </div>
+    </div>
+  </div>
+  
+  <div class="modal-backdrop" id="practiceModal">
+    <div class="modal"><h3>Practice a technique</h3>
+      <div id="practiceList" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px"></div>
+      <button onclick="closeModals()" style="margin-top:12px">Close</button>
+    </div>
+  </div>
+  <div class="modal-backdrop" id="askModal">
+    <div class="modal" role="alertdialog" aria-labelledby="askText">
+      <p id="askText"></p>
+      <textarea id="askCopy" readonly hidden></textarea>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button id="askNo">Cancel</button><button id="askYes" class="primary">OK</button></div>
+    </div>
+  </div>
+  <script src="js/core.js"></script>
+  <link rel="stylesheet" href="css/dial-lens.css">
+<script src="js/dial-lens.js"></script>
+<link rel="stylesheet" href="css/journey.css">
+<script src="js/journey.js"></script>
+<link rel="stylesheet" href="css/replay.css">
+<script src="js/replay.js"></script>
+<link rel="stylesheet" href="css/ghost.css">
+<script src="js/ghost.js"></script>
+</body>
+  </html>
+  

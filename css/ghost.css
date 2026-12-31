@@ -1,0 +1,7 @@
+#race{position:absolute;top:calc(env(safe-area-inset-top,0px) + 4px);left:8px;right:8px;max-width:920px;margin:0 auto;z-index:5;pointer-events:none;padding:2px 8px;border-radius:0 0 10px 10px;background:var(--surface);border:1px solid var(--border);font-size:.75rem;font-weight:700}
+  #race .track{position:relative;height:6px;border-radius:3px;background:var(--surface-2);margin:2px 0}
+  #race i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--accent)}
+  #race b{position:absolute;top:-2px;width:4px;height:10px;margin-left:-2px;border-radius:2px;background:#ea580c}
+  @media (max-width:780px){#race{right:84px;top:calc(env(safe-area-inset-top,0px) + 8px)} body.racing .brand{visibility:hidden}}
+  @media (min-width:781px){body.racing{padding-top:34px}}
+  @media (orientation:landscape) and (max-height:500px){#race{position:fixed;top:auto;bottom:4px;left:100vh;right:8px}}
