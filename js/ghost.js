@@ -15,25 +15,38 @@
     const times=state.puzzle.flatMap((v,i)=>!v&&at[i]!==undefined?[at[i]]:[]);
     return !state.log?.partial&&times.length===state.puzzle.filter(v=>!v).length?times.sort((a,b)=>a-b):null;
   }
+  let cachedDaily=null;
+  function todayDailyKey(){
+    const dateStr=getDailySeed().dateStr;
+    if(state.difficulty==='Daily'&&state.dailyDate===dateStr&&state.puzzle.length===81){
+      cachedDaily={dateStr,key:state.puzzle.join('')};
+    }
+    if(cachedDaily?.dateStr!==dateStr){
+      cachedDaily={dateStr,key:generateSudoku('Daily').puzzle.join('')};
+    }
+    return cachedDaily.key;
+  }
   function paint(){
     const key=state.puzzle.join('');
     if(state.ghost?.key!==key)state.ghost={key,times:bestFor()};
     const g=state.ghost,on=!state.practice&&!!(g.friend||prefs.ghost);
     btn.textContent=`Ghost Race: ${prefs.ghost?'On':'Off'}`;btn.classList.toggle('on',!!prefs.ghost);btn.setAttribute('aria-pressed',!!prefs.ghost);
-    if(state.won&&state.newBest&&!g.saved&&LEVELS.includes(state.difficulty)&&myTimes()){(prefs.ghosts||={})[state.difficulty]=myTimes();g.saved=true;savePrefs();}
+    if(state.won&&state.newBest&&!g.saved&&LEVELS.includes(state.difficulty)){
+      const times=myTimes();
+      if(times){(prefs.ghosts||={})[state.difficulty]=times;g.saved=true;savePrefs();}
+    }
     bar.hidden=!on;document.body.classList.toggle('racing',on);
     if(!on)return;
     const blanks=state.puzzle.filter(v=>!v).length,mine=state.board.filter((v,i)=>!state.puzzle[i]&&v===state.solution[i]).length;
-    you.style.width=mine/blanks*100+'%';mark.hidden=!g.times;
+    you.style.width=(blanks?mine/blanks*100:100)+'%';mark.hidden=!g.times;
     if(!g.times){text.textContent='No ghost yet. Win a game to record one.';return}
     const theirs=Math.round(g.times.filter(t=>t<=state.seconds).length/g.times.length*blanks),gap=g.times.at(-1)-state.seconds;
-    mark.style.left=theirs/blanks*100+'%';
+    mark.style.left=(blanks?theirs/blanks*100:100)+'%';
     text.textContent=!state.won?`You ${mine} · ${g.friend?'Friend':'Best'} ghost ${theirs} of ${blanks}`
       :(gap>0?`You beat the ghost by ${formatTime(gap)}`:gap<0?`The ghost won by ${formatTime(-gap)}`:'A dead heat!')+(Object.keys(state.hintLog||{}).length?' (with hints)':'');
   }
-  const base=renderAll;
-  renderAll=function(){base();paint()};
-  setInterval(paint,500);
+  onAfterRender(paint);
+  setInterval(()=>{if(!document.hidden&&!state.paused&&!state.won&&!state.gameOver)paint()},500);
   window.sendGhost=()=>{
     const times=myTimes();
     if(!times)return ask('This game was not recorded from the start, so there is no ghost to send.');
@@ -49,7 +62,7 @@
     if(!good)return ask('That ghost code is incomplete or damaged. Ask for it again.');
     okToDiscard(()=>{
       closeModals();
-      if(generateSudoku('Daily').puzzle.join('')===m[1])startNewGame('Daily');else startNewGame('Custom',arr);
+      if(todayDailyKey()===m[1])startNewGame('Daily');else startNewGame('Custom',arr);
       state.ghost={key:m[1],times,friend:true};saveState();renderAll();
     });
   }
@@ -58,6 +71,6 @@
     const code=document.getElementById('importArea').value.replace(/\s/g,'');
     if(code.startsWith('G1.')){e.stopPropagation();race(code)}
   },true);
-  btn.onclick=()=>{prefs.ghost=!prefs.ghost;savePrefs();renderAll()};
-  renderAll();
+  btn.onclick=()=>{prefs.ghost=!prefs.ghost;savePrefs();paint()};
+  paint();
 })();
