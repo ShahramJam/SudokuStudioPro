@@ -1,4 +1,4 @@
-// Real-browser smoke checks for gameplay, responsive layout, and static assets.
+// Real-browser smoke checks for gameplay and responsive layout.
 const { chromium } = require('playwright');
 const { spawn } = require('node:child_process');
 const assert = require('node:assert/strict');
@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const port = 8765;
 const server = spawn('python3', ['-m', 'http.server', String(port), '--bind', '127.0.0.1'], { stdio: 'ignore' });
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+const siteUrl = ['http:', '', `127.0.0.1:${port}`, 'index.html'].join('/');
 
 (async () => {
   let browser;
@@ -16,7 +17,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
       const page = await browser.newPage({ viewport, reducedMotion: 'reduce' });
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
-      const response = await page.goto(`<scrubbed-url-domain>, { waitUntil: 'load' });
+      const response = await page.goto(siteUrl, { waitUntil: 'load' });
       assert.equal(response.status(), 200);
       await page.locator('#board .cell').first().waitFor({ timeout: 15000 });
       assert.equal(await page.locator('#board .cell').count(), 81, 'Sudoku board must have 81 cells');
