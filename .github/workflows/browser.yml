@@ -19,6 +19,8 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
+      - name: Check browser test syntax
+        run: node --check tests/browser.cjs
       - name: Install browser test dependencies
         run: |
           node --version
