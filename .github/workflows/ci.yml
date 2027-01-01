@@ -1,0 +1,93 @@
+name: CI Validation
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate static site
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check JavaScript syntax
+        run: |
+          shopt -s nullglob
+          files=(js/*.js)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "No JS files found in js/"
+            exit 1
+          fi
+          for f in "${files[@]}"; do
+            echo "Checking $f"
+            node --check "$f"
+          done
+
+      - name: Check HTML local asset references
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            if (!fs.existsSync("index.html")) {
+              console.error("Missing index.html");
+              process.exit(1);
+            }
+            const html = fs.readFileSync("index.html", "utf8");
+            const refs = [...html.matchAll(/(?:src|href)=["\x27]([^"\x27]+)["\x27]/gi)].map(m => m[1]);
+            const missing = [];
+            for (const ref of refs) {
+              if (/^(https?:|mailto:|data:|#)/i.test(ref)) continue;
+              const clean = ref.split(/[?#]/)[0];
+              if (!clean) continue;
+              const target = path.join(".", clean);
+              if (!fs.existsSync(target)) missing.push(ref);
+            }
+            if (missing.length) {
+              console.error("Missing referenced assets:", missing);
+              process.exit(1);
+            }
+            console.log("Verified", refs.length, "asset reference(s) in index.html");
+          '
+
+      - name: Check CSS files
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const dir = "css";
+            const files = fs.readdirSync(dir).filter(f => f.endsWith(".css"));
+            if (!files.length) {
+              console.error("No CSS files found in css/");
+              process.exit(1);
+            }
+            for (const file of files) {
+              const raw = fs.readFileSync(path.join(dir, file), "utf8");
+              const stripped = raw.replace(/\/\*[\s\S]*?\*\//g, "");
+              let depth = 0;
+              for (const ch of stripped) {
+                if (ch === "{") depth++;
+                else if (ch === "}") depth--;
+                if (depth < 0) {
+                  console.error(`Unmatched "}" in css/${file}`);
+                  process.exit(1);
+                }
+              }
+              if (depth !== 0) {
+                console.error(`Unbalanced braces (depth=${depth}) in css/${file}`);
+                process.exit(1);
+              }
+              console.log(`Checked css/${file}`);
+            }
+          '
