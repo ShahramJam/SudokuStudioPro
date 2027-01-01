@@ -1,6 +1,9 @@
 const STORAGE_KEY = 'sudoku_studio_pro_state_v1';
   const STATS_KEY = 'sudoku_studio_pro_stats_v1';
   const PREFS_KEY = 'sudoku_studio_pro_prefs_v1';
+  const STASH_KEY = 'sudoku_studio_pro_stash_v1';
+  const VALID_THEMES = ['light', 'dark', 'sepia', 'contrast', 'colorblind', 'forest', 'ocean'];
+  const DIFF_LIST = ['Easy', 'Medium', 'Hard', 'Expert', 'Extreme', 'Daily'];
   
   const DIFF_HOLES = { Easy: 36, Medium: 46, Hard: 54, Expert: 54, Extreme: 56, Daily: 47 };
   
@@ -799,18 +802,77 @@ const STORAGE_KEY = 'sudoku_studio_pro_state_v1';
     } catch (e) {}
   }
   
+  function isPlainObject(v) {
+    return !!v && typeof v === 'object' && !Array.isArray(v);
+  }
+  function isGridArray(a) {
+    return Array.isArray(a) && a.length === 81 && a.every(v => Number.isInteger(v) && v >= 0 && v <= 9);
+  }
+  function normalizeNotes(notes) {
+    if (!Array.isArray(notes) || notes.length !== 81) return Array.from({ length: 81 }, () => []);
+    return notes.map(list => Array.isArray(list) ? [...new Set(list.filter(n => Number.isInteger(n) && n >= 1 && n <= 9))].sort((a, b) => a - b) : []);
+  }
+  function getPracticeStash() {
+    try { return localStorage.getItem(STASH_KEY) || prefs.stash || null; } catch (e) { return prefs.stash || null; }
+  }
+  function setPracticeStash(raw) {
+    prefs.stash = null;
+    try {
+      if (raw) localStorage.setItem(STASH_KEY, raw);
+      else localStorage.removeItem(STASH_KEY);
+    } catch (e) {}
+  }
   function loadSavedState() {
     try {
       const rawPrefs = localStorage.getItem(PREFS_KEY);
-      if (rawPrefs) prefs = { ...prefs, ...JSON.parse(rawPrefs) };
+      if (rawPrefs) {
+        const parsedPrefs = JSON.parse(rawPrefs);
+        if (isPlainObject(parsedPrefs)) prefs = { ...prefs, ...parsedPrefs };
+      }
+      if (prefs.theme !== 'auto' && !VALID_THEMES.includes(prefs.theme)) prefs.theme = 'auto';
+      if (prefs.font !== 'large') prefs.font = 'normal';
+
       const rawStats = localStorage.getItem(STATS_KEY);
-      if (rawStats) stats = { ...stats, ...JSON.parse(rawStats) };
+      if (rawStats) {
+        const parsedStats = JSON.parse(rawStats);
+        if (isPlainObject(parsedStats)) {
+          const baseByDiff = {};
+          DIFF_LIST.forEach(d => {
+            const s = isPlainObject(parsedStats.byDiff?.[d]) ? parsedStats.byDiff[d] : {};
+            baseByDiff[d] = {
+              played: Number.isFinite(s.played) ? s.played : 0,
+              won: Number.isFinite(s.won) ? s.won : 0,
+              best: Number.isFinite(s.best) ? s.best : null,
+              totalTime: Number.isFinite(s.totalTime) ? s.totalTime : 0
+            };
+          });
+          stats = {
+            dailyStreak: Number.isFinite(parsedStats.dailyStreak) ? parsedStats.dailyStreak : 0,
+            lastDailyDate: typeof parsedStats.lastDailyDate === 'string' ? parsedStats.lastDailyDate : '',
+            byDiff: baseByDiff
+          };
+        }
+      }
   
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const saved = JSON.parse(raw);
-        if (saved && Array.isArray(saved.board) && saved.board.length === 81) {
-          state = { ...state, ...saved, history: saved.history || [], redo: saved.redo || [], hintLog: saved.hintLog || {}, paused: false, currentHint: null, counted: saved.counted ?? true };
+        if (isPlainObject(saved) && isGridArray(saved.board) && isGridArray(saved.puzzle) && isGridArray(saved.solution)) {
+          const sel = Number.isInteger(saved.selected) && saved.selected >= 0 && saved.selected < 81 ? saved.selected : 0;
+          state = {
+            ...state,
+            ...saved,
+            notes: normalizeNotes(saved.notes),
+            selected: sel,
+            history: Array.isArray(saved.history) ? saved.history : [],
+            redo: Array.isArray(saved.redo) ? saved.redo : [],
+            hintLog: isPlainObject(saved.hintLog) ? saved.hintLog : {},
+            mistakes: Number.isInteger(saved.mistakes) && saved.mistakes >= 0 ? saved.mistakes : 0,
+            seconds: Number.isFinite(saved.seconds) && saved.seconds >= 0 ? Math.floor(saved.seconds) : 0,
+            paused: false,
+            currentHint: null,
+            counted: saved.counted ?? true
+          };
           document.getElementById('saveStatus').textContent = 'Session restored';
           return true;
         }
@@ -1055,9 +1117,25 @@ const STORAGE_KEY = 'sudoku_studio_pro_state_v1';
     return g.every(v => v);
   }
   function finishPuzzle() {
-    const notesMode = state.notesMode; state.notesMode = false;
-    state.board.map((v, i) => v ? -1 : i).filter(i => i >= 0).forEach(i => inputNumber(state.solution[i], i));
-    state.notesMode = notesMode; renderAll();
+    if (state.paused || state.gameOver || state.won || state.practice) return;
+    const empties = state.board.map((v, i) => v ? -1 : i).filter(i => i >= 0);
+    if (!empties.length) return;
+    clearHint();
+    pushHistory();
+    countPlayed();
+    for (const i of empties) {
+      const d = state.solution[i];
+      state.board[i] = d;
+      state.notes[i] = [];
+      for (const p of PEERS[i]) {
+        if (state.notes[p].length) state.notes[p] = state.notes[p].filter(n => n !== d);
+      }
+    }
+    state.activeDigit = null;
+    checkVictory();
+    celebrate(empties[empties.length - 1]);
+    saveState();
+    renderAll();
   }
   
   function copyText(field) {
@@ -1088,12 +1166,32 @@ const STORAGE_KEY = 'sudoku_studio_pro_state_v1';
     }
   }
   function leavePractice() {
-    const saved = prefs.stash;
-    prefs.stash = null; savePrefs();
+    const saved = getPracticeStash();
+    setPracticeStash(null); savePrefs();
     if (!saved) { state.practice = null; state.notesMode = false; return startNewGame(prefs.lastDiff || 'Medium'); }
     clearHint();
-    state = { ...state, practice: null, ...JSON.parse(saved), currentHint: null, paused: false, activeDigit: null };
-    saveState(); renderAll();
+    try {
+      const parsed = JSON.parse(saved);
+      if (isPlainObject(parsed) && isGridArray(parsed.board) && isGridArray(parsed.puzzle) && isGridArray(parsed.solution)) {
+        state = {
+          ...state,
+          practice: null,
+          ...parsed,
+          notes: normalizeNotes(parsed.notes),
+          history: Array.isArray(parsed.history) ? parsed.history : [],
+          redo: Array.isArray(parsed.redo) ? parsed.redo : [],
+          hintLog: isPlainObject(parsed.hintLog) ? parsed.hintLog : {},
+          selected: Number.isInteger(parsed.selected) && parsed.selected >= 0 && parsed.selected < 81 ? parsed.selected : 0,
+          currentHint: null,
+          paused: false,
+          activeDigit: null
+        };
+        saveState(); renderAll();
+        return;
+      }
+    } catch (e) {}
+    state.practice = null; state.notesMode = false;
+    startNewGame(prefs.lastDiff || 'Medium');
   }
   function renderPracticeBar() {
     const p = state.practice;
@@ -1106,7 +1204,7 @@ const STORAGE_KEY = 'sudoku_studio_pro_state_v1';
       : lost < 0 ? `Practice: ${p.name}` : `${cellLabel(lost)} has lost a mark it needs. Put it back or press Undo.`;
   }
   function startPractice(name) {
-    if (!state.practice) prefs.stash = JSON.stringify({ ...state, currentHint: null });
+    if (!state.practice) setPracticeStash(JSON.stringify({ ...state, currentHint: null }));
     prefs.practiceTurn = (prefs.practiceTurn || 0) + 1;
     const { h, board, notes } = practicePosition(PRACTICE[name][prefs.practiceTurn % PRACTICE[name].length]);
     startNewGame('Custom', board);
@@ -1133,18 +1231,23 @@ const STORAGE_KEY = 'sudoku_studio_pro_state_v1';
   
   function findHint() {
     const notes = state.notes;
-    let h;
+    let boardHint;
     try {
       state.notes = notes.map(() => []);
-      h = findLogicHint();  // from the board alone, so the reason given is true
+      boardHint = findLogicHint();  // from the board alone, so the reason given is true
     } finally {
       state.notes = notes;
     }
-    if (h && (h.type === 'eliminate' || /Reveal/.test(h.technique))) {
-      h = findLogicHint();
-      if (h && state.board.some((v, i) => !v && notes[i].length && getValidCandidatesForGrid(state.board, i).some(d => !notes[i].includes(d)))) h.desc += ' (This goes by your notes.)';
+    if (boardHint && (boardHint.type === 'eliminate' || /Reveal/.test(boardHint.technique))) {
+      const notesHint = findLogicHint();
+      if (notesHint) {
+        const sig = h => [h.technique, h.type, h.cell, h.digit, h.focusCells, h.elimCells, h.digits].join('|');
+        const usedNotes = sig(notesHint) !== sig(boardHint);
+        if (usedNotes) notesHint.desc += ' (This goes by your notes.)';
+        return notesHint;
+      }
     }
-    return h;
+    return boardHint;
   }
   
   function showHint() {

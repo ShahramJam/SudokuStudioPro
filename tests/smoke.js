@@ -186,4 +186,42 @@ assert.ok(pos && pos.h && pos.h.technique, 'practicePosition should return a hin
 const afterState = JSON.stringify(vm.runInContext('({ board: state.board, notes: state.notes, solution: state.solution })', sandbox));
 assert.strictEqual(afterState, beforeState, 'practicePosition must not mutate global state');
 
+// 6. Corrupt localStorage resilience
+storage.set('sudoku_studio_pro_prefs_v1', JSON.stringify({ theme: 'invalid-theme', font: 'huge' }));
+storage.set('sudoku_studio_pro_stats_v1', JSON.stringify({ dailyStreak: 'bad', byDiff: null }));
+storage.set('sudoku_studio_pro_state_v1', JSON.stringify({ board: Array(81).fill(0), puzzle: null, solution: null, selected: 99, history: 'bad' }));
+assert.strictEqual(sandbox.loadSavedState(), false, 'Corrupt saved state must be rejected');
+assert.strictEqual(vm.runInContext('prefs.theme', sandbox), 'auto', 'Invalid theme must fall back to auto');
+assert.strictEqual(vm.runInContext('prefs.font', sandbox), 'normal', 'Invalid font must fall back to normal');
+assert.strictEqual(vm.runInContext('typeof stats.byDiff.Easy.played', sandbox), 'number', 'stats.byDiff must remain valid');
+sandbox.openStatsModal();
+
+storage.set('sudoku_studio_pro_state_v1', JSON.stringify({
+  board: sampleArr, puzzle: sampleArr, solution: solved, notes: 'bad', selected: 999, history: 'bad', redo: 'bad', hintLog: null
+}));
+assert.strictEqual(sandbox.loadSavedState(), true, 'Valid grid with bad metadata should recover cleanly');
+assert.strictEqual(vm.runInContext('state.selected', sandbox), 0, 'Out-of-range selected must clamp to 0');
+assert.strictEqual(vm.runInContext('Array.isArray(state.history) && Array.isArray(state.redo) && Array.isArray(state.notes)', sandbox), true, 'Malformed arrays must normalize');
+sandbox.renderAll();
+
+// 7. finishPuzzle performs a single undo snapshot and single render
+sandbox.startNewGame('Easy');
+vm.runInContext('state.board = state.solution.map((v, i) => (i < 5 ? 0 : v)); state.puzzle = [...state.board]; state.history = [];', sandbox);
+sandbox._renderCount = 0;
+vm.runInContext('onAfterRender(() => { globalThis._renderCount = (globalThis._renderCount || 0) + 1; });', sandbox);
+sandbox.finishPuzzle();
+assert.strictEqual(sandbox._renderCount, 1, 'finishPuzzle must trigger renderAll only once');
+assert.strictEqual(vm.runInContext('state.history.length', sandbox), 1, 'finishPuzzle must push a single undo snapshot');
+assert.strictEqual(vm.runInContext('state.won', sandbox), true, 'finishPuzzle must mark puzzle won');
+
+// 8. Practice stash uses its own key and leaves prefs lean
+sandbox.startNewGame('Medium');
+const mediumPuzzle = vm.runInContext('state.puzzle.join("")', sandbox);
+sandbox.startPractice('Naked Pair');
+assert.ok(storage.has('sudoku_studio_pro_stash_v1'), 'Practice stash should be stored in STASH_KEY');
+assert.strictEqual(JSON.parse(storage.get('sudoku_studio_pro_prefs_v1')).stash, null, 'prefs.stash must stay cleared');
+sandbox.leavePractice();
+assert.strictEqual(vm.runInContext('state.puzzle.join("")', sandbox), mediumPuzzle, 'leavePractice must restore previous puzzle');
+assert.strictEqual(storage.has('sudoku_studio_pro_stash_v1'), false, 'STASH_KEY should be cleared after leaving practice');
+
 console.log('All smoke tests passed!');

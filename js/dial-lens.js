@@ -69,7 +69,8 @@
   lensBtn.onclick=()=>{
     prefs.lens=!prefs.lens;
     if(prefs.lens){
-      if(!prefs.restoreMode)prefs.beforeLens=state.practice&&prefs.stash?JSON.parse(prefs.stash).numberFirst:state.numberFirst;
+      const rawStash=state.practice&&getPracticeStash();
+      if(!prefs.restoreMode)prefs.beforeLens=rawStash?JSON.parse(rawStash).numberFirst:state.numberFirst;
       prefs.restoreMode=false;
     }else prefs.restoreMode=true;
     state.activeDigit=null;savePrefs();renderAll();
