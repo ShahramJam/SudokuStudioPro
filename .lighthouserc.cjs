@@ -1,5 +1,5 @@
 // Lighthouse CI audits the local static site, not production, on each PR.
-// Baseline collection is informational; set performance budgets after measuring.
+// Initial performance budgets are warnings until a baseline is established.
 module.exports = {
   ci: {
     collect: {
@@ -9,7 +9,6 @@ module.exports = {
       url: [['http:', '', '127.0.0.1:8765', 'index.html'].join('/')],
       numberOfRuns: 2,
       settings: {
-        preset: 'mobile',
         chromeFlags: '--no-sandbox --disable-dev-shm-usage'
       }
     },
