@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>About — Sudoku Studio Pro</title>
+  <meta name="description" content="Learn about Sudoku Studio Pro, a free browser-based Sudoku game with step-by-step logic hints, Daily Challenge, practice mode, replay, and ghost racing.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#2563eb">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/ads.css">
+  <script>
+    try {
+      const p = JSON.parse(localStorage.getItem('sudoku_studio_pro_prefs_v1') || '{}');
+      const skin = p.theme && p.theme !== 'auto'
+        ? p.theme
+        : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-skin', skin);
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>Sudoku Studio Pro</h1>
+    </div>
+    <nav class="top-actions">
+      <a href="./" class="btn-link">Play Sudoku</a>
+    </nav>
+  </header>
+
+  <main class="doc-page">
+    <h1>About Sudoku Studio Pro</h1>
+    <p class="doc-meta">Free, fast, dependency-free Sudoku right in your browser.</p>
+
+    <p><strong>Sudoku Studio Pro</strong> is built to be an enjoyable, distraction-free place to solve classic 9&times;9 Sudoku puzzles and learn real logical solving techniques—with no account or app download required.</p>
+
+    <h2>Features</h2>
+    <ul>
+      <li><strong>Six puzzle modes:</strong> Easy, Medium, Hard, Expert, Extreme, and a deterministic Daily Challenge.</li>
+      <li><strong>Step-by-step Logic Hints:</strong> Explains techniques from Naked/Hidden Singles and Pairs up to X-Wing, Swordfish, XY-Wing, Skyscraper, Two-String Kite, Simple Coloring, W-Wing, XY-Chain, and AIC.</li>
+      <li><strong>Technique Practice:</strong> Jump directly into real positions for a specific solving technique and track your progress.</li>
+      <li><strong>Optional Extras:</strong> Tap Dial, Digit Lens, Journey Home screen, Solve Replay, and Ghost Race codes to challenge friends.</li>
+      <li><strong>Accessible &amp; Comfortable:</strong> Seven color themes (including High Contrast and Color-Blind Friendly), large-font toggle, keyboard controls, and responsive mobile/landscape layout.</li>
+      <li><strong>100% Client-Side:</strong> Puzzles, hints, and saves all run directly in your browser.</li>
+    </ul>
+
+    <h2>Keyboard Shortcuts</h2>
+    <ul>
+      <li><strong>Arrows / WASD:</strong> Move selected cell</li>
+      <li><strong>1&ndash;9:</strong> Enter digit or pencil mark</li>
+      <li><strong>N:</strong> Toggle Notes mode</li>
+      <li><strong>H:</strong> Request step-by-step Logic Hint</li>
+      <li><strong>Delete / Backspace / 0:</strong> Erase cell</li>
+      <li><strong>Ctrl+Z / Ctrl+Y:</strong> Undo / Redo</li>
+      <li><strong>Space:</strong> Pause / Resume</li>
+    </ul>
+
+    <h2>Contact</h2>
+    <p>Found a bug or have a suggestion? Please open an issue on the project repository: <a href="https://github.com/ShahramJam/SudokuStudioPro/issues" rel="noopener">GitHub Issues</a>.</p>
+  </main>
+
+  <footer class="site-footer">
+    <span>&copy; Sudoku Studio Pro</span>
+    <nav aria-label="Footer links">
+      <a href="./">Play</a>
+      <a href="about.html">About</a>
+      <a href="privacy.html">Privacy Policy</a>
+    </nav>
+  </footer>
+</body>
+</html>

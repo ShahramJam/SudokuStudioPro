@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Sudoku Studio Pro</title>
+  <meta name="description" content="Play free Sudoku online from Easy to Extreme with a Daily Challenge, step-by-step logic hints, technique practice, replay, ghost racing, and 7 accessible themes.">
   <meta name="claude:search" content="A Sudoku game with Easy to Extreme puzzles and a Daily Challenge. Players fill the grid, pencil in notes, ask for step-by-step logic hints and track their statistics. They can also practise solving techniques one at a time. It has light, dark, sepia, high contrast, color-blind, forest and ocean themes.">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="manifest" href="manifest.webmanifest">
@@ -13,6 +14,7 @@
   <link rel="stylesheet" href="css/journey.css">
   <link rel="stylesheet" href="css/replay.css">
   <link rel="stylesheet" href="css/ghost.css">
+  <link rel="stylesheet" href="css/ads.css">
   </head>
   <body>
   
@@ -200,11 +202,21 @@
       <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button id="askNo">Cancel</button><button id="askYes" class="primary">OK</button></div>
     </div>
   </div>
+  <aside class="ad-slot" data-ad-slot="footer" aria-label="Advertisement" hidden></aside>
+  <footer class="site-footer">
+    <span>&copy; Sudoku Studio Pro &middot; Free client-side Sudoku</span>
+    <nav aria-label="Footer links">
+      <a href="about.html">About</a>
+      <a href="privacy.html">Privacy Policy</a>
+      <a href="https://github.com/ShahramJam/SudokuStudioPro/issues" rel="noopener">Feedback</a>
+    </nav>
+  </footer>
   <script src="js/core.js"></script>
 <script src="js/dial-lens.js"></script>
 <script src="js/journey.js"></script>
 <script src="js/replay.js"></script>
 <script src="js/ghost.js"></script>
+<script src="js/ads.js"></script>
 </body>
   </html>
   

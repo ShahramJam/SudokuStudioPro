@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Update the <loc> base URLs when you attach a custom domain on Azure Static Web Apps -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://shahramjam.github.io/SudokuStudioPro/</loc>
+  </url>
+  <url>
+    <loc>https://shahramjam.github.io/SudokuStudioPro/about.html</loc>
+  </url>
+  <url>
+    <loc>https://shahramjam.github.io/SudokuStudioPro/privacy.html</loc>
+  </url>
+</urlset>

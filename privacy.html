@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Privacy Policy — Sudoku Studio Pro</title>
+  <meta name="description" content="Privacy policy for Sudoku Studio Pro covering browser local storage and optional third-party advertising.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#2563eb">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/ads.css">
+  <script>
+    try {
+      const p = JSON.parse(localStorage.getItem('sudoku_studio_pro_prefs_v1') || '{}');
+      const skin = p.theme && p.theme !== 'auto'
+        ? p.theme
+        : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-skin', skin);
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>Sudoku Studio Pro</h1>
+    </div>
+    <nav class="top-actions">
+      <a href="./" class="btn-link">Play Sudoku</a>
+    </nav>
+  </header>
+
+  <main class="doc-page">
+    <h1>Privacy Policy</h1>
+    <p class="doc-meta">Last updated: January 1, 2027</p>
+
+    <p>Sudoku Studio Pro is a client-side web application. We do not require accounts, do not run a custom backend database, and do not directly collect or sell your personal information.</p>
+
+    <h2>Data Stored in Your Browser</h2>
+    <p>To auto-save your games and remember your preferences, the app stores data locally in your browser using <code>localStorage</code>:</p>
+    <ul>
+      <li><code>sudoku_studio_pro_state_v1</code>: current board, pencil notes, undo/redo history, timer, and optional replay log.</li>
+      <li><code>sudoku_studio_pro_stats_v1</code>: played/won counts, best and average times, and Daily Challenge streak.</li>
+      <li><code>sudoku_studio_pro_prefs_v1</code>: selected theme, font size, optional feature toggles, saved ghosts, and completed practice techniques.</li>
+    </ul>
+    <p>This data stays on your device and is never sent to our servers. You can delete it at any time by clearing site data in your browser settings or resetting statistics inside the app.</p>
+
+    <h2>Advertising &amp; Cookies</h2>
+    <p>To help keep Sudoku Studio Pro free, this site may display advertisements from third-party advertising partners (such as Google AdSense) when advertising is enabled.</p>
+    <ul>
+      <li>Third-party vendors, including Google, may use cookies or similar technologies to serve ads based on your prior visits to this site or other websites.</li>
+      <li>You can opt out of personalized advertising by visiting <a href="https://adssettings.google.com/" rel="noopener">Google Ads Settings</a> or <a href="https://www.aboutads.info/choices/" rel="noopener">aboutads.info</a>.</li>
+      <li>For visitors in the European Economic Area (EEA), the UK, and Switzerland, consent choices will be requested via a consent banner before personalized advertising cookies are used.</li>
+    </ul>
+
+    <h2>Hosting &amp; Server Logs</h2>
+    <p>This static website may be hosted on GitHub Pages or Microsoft Azure Static Web Apps. Hosting providers may temporarily log standard technical information (such as IP address, browser type, and requested URL) to deliver pages reliably and protect against abuse.</p>
+
+    <h2>Contact</h2>
+    <p>If you have questions about this privacy policy, please open an issue on <a href="https://github.com/ShahramJam/SudokuStudioPro/issues" rel="noopener">GitHub Issues</a>.</p>
+  </main>
+
+  <footer class="site-footer">
+    <span>&copy; Sudoku Studio Pro</span>
+    <nav aria-label="Footer links">
+      <a href="./">Play</a>
+      <a href="about.html">About</a>
+      <a href="privacy.html">Privacy Policy</a>
+    </nav>
+  </footer>
+</body>
+</html>
