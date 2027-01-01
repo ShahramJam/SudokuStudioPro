@@ -1,7 +1,9 @@
 name: Deploy to Azure Static Web Apps
 
 on:
-  push:
+  workflow_run:
+    workflows: ["CI Validation"]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
@@ -15,7 +17,9 @@ concurrency:
 jobs:
   deploy:
     name: Stage and deploy to Azure SWA
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       AZURE_STATIC_WEB_APPS_API_TOKEN: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
     steps:
@@ -24,14 +28,16 @@ jobs:
         run: |
           if [ -z "$AZURE_STATIC_WEB_APPS_API_TOKEN" ]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::AZURE_STATIC_WEB_APPS_API_TOKEN is not set yet. Skipping Azure Static Web Apps deploy."
+            echo "::notice::Azure deployment is optional; AZURE_STATIC_WEB_APPS_API_TOKEN is missing, so deployment is skipped."
           else
             echo "configured=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Checkout repository
+      - name: Checkout validated commit
         if: steps.check_token.outputs.configured == 'true'
-        uses: actions/checkout@v7
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Stage static site files
         if: steps.check_token.outputs.configured == 'true'
@@ -45,8 +51,8 @@ jobs:
         uses: Azure/static-web-apps-deploy@v1
         with:
           azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
-          action: "upload"
-          app_location: "_site"
+          action: upload
+          app_location: _site
           api_location: ""
           output_location: ""
           skip_app_build: true
