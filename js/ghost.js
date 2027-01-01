@@ -62,7 +62,10 @@
     if(!good)return ask('That ghost code is incomplete or damaged. Ask for it again.');
     okToDiscard(()=>{
       closeModals();
-      if(todayDailyKey()===m[1])startNewGame('Daily');else startNewGame('Custom',arr);
+      const isTodayDaily = todayDailyKey() === m[1];
+      const hasDailyRun = prefs.dailyRun?.date === getDailySeed().dateStr;
+      if (isTodayDaily && !hasDailyRun) startNewGame('Daily');
+      else startNewGame('Custom', arr);
       state.ghost={key:m[1],times,friend:true};saveState();renderAll();
     });
   }
