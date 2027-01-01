@@ -7,12 +7,12 @@
   const close=()=>dial.classList.remove('open');
   const lensOn=()=>!!prefs.lens&&!state.practice;  // the lens rests during practice
 
-  const base=renderAll;
-  renderAll=function(){
+  onBeforeRender(()=>{
     if(prefs.restoreMode&&!state.practice){state.numberFirst=!!prefs.beforeLens;state.activeDigit=null;prefs.restoreMode=false;savePrefs();}
+    if(lensOn())state.numberFirst=true;
+  });
+  function updateExtras(){
     const lens=lensOn();
-    if(lens)state.numberFirst=true;
-    base();
     document.body.classList.toggle('dial-on',!!prefs.dial);
     document.body.classList.toggle('lens-on',lens);
     document.getElementById('numFirstBtn').hidden=lens;
@@ -30,11 +30,12 @@
     });
     text.textContent=`${d} can go in ${n} place${n===1?'':'s'}.`;
     if(!state.relaxed){state.relaxed=true;saveState();}  // a helped game sets no best time
-  };
+  }
+  onAfterRender(updateExtras);
 
   function put(i,d,pencil){
-    const mode=state.notesMode;state.selected=i;state.notesMode=pencil;
-    inputNumber(d,i);state.notesMode=mode;renderAll();
+    state.selected=i;
+    inputNumber(d,i,pencil);
   }
   function open(i){
     if(state.paused||state.gameOver||state.won||(state.board[i]&&state.board[i]===state.solution[i]))return close();
@@ -46,7 +47,7 @@
       b.textContent=d;b.style.left=x+R*Math.sin(a)+'px';b.style.top=y-R*Math.cos(a)+'px';b.disabled=isDigitComplete(d);
       if(state.notes[i].includes(d))b.className='on';
       b.onpointerdown=()=>{held=false;timer=setTimeout(()=>{held=true;put(i,d,true);b.classList.toggle('on',state.notes[i].includes(d))},450)};
-      b.onpointerup=b.onpointerleave=()=>clearTimeout(timer);
+      b.onpointerup=b.onpointerleave=b.onpointercancel=()=>clearTimeout(timer);
       b.onclick=()=>{clearTimeout(timer);if(held){held=false;return}const pencil=state.notesMode;put(i,d,pencil);pencil&&!state.practice?.done?open(i):close()};
       dial.appendChild(b);
     }
@@ -61,7 +62,7 @@
     const c=e.target.closest('.cell');
     if(!prefs.dial||!c)return;
     e.stopPropagation();  // the dial replaces the usual tap, so nothing is placed by accident
-    const i=[...board.querySelectorAll('.cell')].indexOf(c);
+    const i=Number(c.dataset.idx);
     state.selected=i;renderAll();open(i);
   },true);
   dialBtn.onclick=()=>{prefs.dial=!prefs.dial;savePrefs();close();renderAll()};
@@ -73,5 +74,5 @@
     }else prefs.restoreMode=true;
     state.activeDigit=null;savePrefs();renderAll();
   };
-  renderAll();
+  updateExtras();
 })();

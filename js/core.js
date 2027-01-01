@@ -4,6 +4,28 @@ const STORAGE_KEY = 'sudoku_studio_pro_state_v1';
   
   const DIFF_HOLES = { Easy: 36, Medium: 46, Hard: 54, Expert: 54, Extreme: 56, Daily: 47 };
   
+  const PEERS = Array.from({ length: 81 }, (_, idx) => {
+    const peers = new Set();
+    const r = Math.floor(idx / 9), c = idx % 9;
+    const br = Math.floor(r / 3) * 3, bc = Math.floor(c / 3) * 3;
+    for (let i = 0; i < 9; i++) {
+      peers.add(r * 9 + i);
+      peers.add(i * 9 + c);
+      peers.add((br + Math.floor(i / 3)) * 9 + (bc + (i % 3)));
+    }
+    peers.delete(idx);
+    return [...peers];
+  });
+  const PEER_SETS = PEERS.map(list => new Set(list));
+  function getPeers(idx) {
+    return PEERS[idx];
+  }
+  
+  const beforeRenderHooks = [];
+  const afterRenderHooks = [];
+  function onBeforeRender(fn) { beforeRenderHooks.push(fn); }
+  function onAfterRender(fn) { afterRenderHooks.push(fn); }
+  
   let state = {
     difficulty: 'Medium',
     puzzle: [],
@@ -144,25 +166,28 @@ const STORAGE_KEY = 'sudoku_studio_pro_state_v1';
   
   function ratePuzzle(puzzle, solution) {
     const saved = { board: state.board, notes: state.notes, solution: state.solution };
-    state.board = [...puzzle];
-    state.solution = solution;
-    state.notes = puzzle.map((v, i) => v ? [] : getValidCandidatesForGrid(puzzle, i));
     let tier = 1;
-    while (tier < 5 && state.board.includes(0)) {
-      const h = findLogicHint();
-      const t = /Single/.test(h.technique) ? 1
-        : /Solution Reveal/.test(h.technique) ? 5
-        : /Wing|Chain|AIC|Swordfish|Skyscraper|Kite|Coloring/.test(h.technique) ? 4
-        : /(Naked|Hidden) Triple/.test(h.technique) ? 3 : 2;
-      tier = Math.max(tier, t);
-      if (h.type === 'place') {
-        state.board[h.cell] = h.digit;
-        state.notes[h.cell] = [];
-      } else {
-        h.elimCells.forEach(i => state.notes[i] = state.notes[i].filter(n => !h.digits.includes(n)));
+    try {
+      state.board = [...puzzle];
+      state.solution = solution;
+      state.notes = puzzle.map((v, i) => v ? [] : getValidCandidatesForGrid(puzzle, i));
+      while (tier < 5 && state.board.includes(0)) {
+        const h = findLogicHint();
+        const t = /Single/.test(h.technique) ? 1
+          : /Solution Reveal/.test(h.technique) ? 5
+          : /Wing|Chain|AIC|Swordfish|Skyscraper|Kite|Coloring/.test(h.technique) ? 4
+          : /(Naked|Hidden) Triple/.test(h.technique) ? 3 : 2;
+        tier = Math.max(tier, t);
+        if (h.type === 'place') {
+          state.board[h.cell] = h.digit;
+          state.notes[h.cell] = [];
+        } else {
+          h.elimCells.forEach(i => state.notes[i] = state.notes[i].filter(n => !h.digits.includes(n)));
+        }
       }
+    } finally {
+      Object.assign(state, saved);
     }
-    Object.assign(state, saved);
     return tier;
   }
   
@@ -366,14 +391,14 @@ const STORAGE_KEY = 'sudoku_studio_pro_state_v1';
   function findXYWing(cands) {
     for (let p = 0; p < 81; p++) {
       if (cands[p].length !== 2) continue;
-      const wings = getPeers(p).filter(i => cands[i].length === 2);
+      const wings = PEERS[p].filter(i => cands[i].length === 2);
       for (const [a, b] of combos(wings, 2)) {
         const z = cands[a].find(d => cands[b].includes(d) && !cands[p].includes(d));
         if (!z) continue;
         const x = cands[a].find(d => d !== z), y = cands[b].find(d => d !== z);
         if (x === y || !cands[p].includes(x) || !cands[p].includes(y)) continue;
-        const seesB = getPeers(b);
-        const elims = getPeers(a).filter(i => i !== p && i !== b && seesB.includes(i) && cands[i].includes(z));
+        const seesB = PEER_SETS[b];
+        const elims = PEERS[a].filter(i => i !== p && i !== b && seesB.has(i) && cands[i].includes(z));
         if (elims.length) return { ...elimHint('XY-Wing', [p, a, b], elims, [z],
           `Pivot ${cellLabel(p)} forces ${z} into either ${cellLabel(a)} or ${cellLabel(b)}.`), keep: [x, y, z] };
       }
@@ -395,7 +420,7 @@ const STORAGE_KEY = 'sudoku_studio_pro_state_v1';
         if(shared.length!==1) continue;
         const endA=at(a.line,a.spots.find(p=>p!==shared[0]));
         const endB=at(b.line,b.spots.find(p=>p!==shared[0]));
-        const elims=getPeers(endA).filter(i=>i!==endB && getPeers(endB).includes(i) && cands[i].includes(d));
+        const elims=PEERS[endA].filter(i=>i!==endB && PEER_SETS[endB].has(i) && cands[i].includes(d));
         if(elims.length) return elimHint('Skyscraper', [at(a.line,shared[0]),at(b.line,shared[0]),endA,endB],elims,[d],
           `Two strong links for ${d} share ${byRow?'a column':'a row'}. At least one of ${cellLabel(endA)} or ${cellLabel(endB)} must be ${d}.`);
       }
@@ -414,7 +439,7 @@ const STORAGE_KEY = 'sudoku_studio_pro_state_v1';
             if(a===b || Math.floor(a/27)!==Math.floor(b/27) || Math.floor(a%9/3)!==Math.floor(b%9/3)) continue;
             const endA=row.find(i=>i!==a), endB=col.find(i=>i!==b);
             if(endA===endB) continue;
-            const elims=getPeers(endA).filter(i=>i!==endB && getPeers(endB).includes(i) && cands[i].includes(d));
+            const elims=PEERS[endA].filter(i=>i!==endB && PEER_SETS[endB].has(i) && cands[i].includes(d));
             if(elims.length) return elimHint('Two-String Kite',[a,b,endA,endB],elims,[d],
               `The row and column strong links for ${d} connect through one box. At least one of ${cellLabel(endA)} and ${cellLabel(endB)} is ${d}.`);
           }
@@ -441,7 +466,7 @@ const STORAGE_KEY = 'sudoku_studio_pro_state_v1';
         if(colors.size<3) continue;
         for(const color of [0,1]) {
           const group=[...colors].filter(([i,k])=>k===color).map(([i])=>i);
-          if(group.some((i,x)=>group.slice(x+1).some(j=>getPeers(i).includes(j)))) {
+          if(group.some((i,x)=>group.slice(x+1).some(j=>PEER_SETS[i].has(j)))) {
             const elims=group.filter(i=>cands[i].includes(d));
             if(elims.length) return elimHint('Simple Coloring (Contradiction)',[...colors.keys()],elims,[d],
               `Two same-colored ${d} candidates see each other, so that color must be false.`);
@@ -451,8 +476,8 @@ const STORAGE_KEY = 'sudoku_studio_pro_state_v1';
         const b=[...colors].filter(([i,k])=>k===1).map(([i])=>i);
         const elims=[];
         for(let i=0;i<81;i++) if(cands[i].includes(d) && !colors.has(i)) {
-          const peers=getPeers(i);
-          if(a.some(x=>peers.includes(x)) && b.some(x=>peers.includes(x))) elims.push(i);
+          const peers=PEER_SETS[i];
+          if(a.some(x=>peers.has(x)) && b.some(x=>peers.has(x))) elims.push(i);
         }
         if(elims.length) return elimHint('Simple Coloring (Trap)',[...colors.keys()],elims,[d],
           `Each eliminated ${d} candidate sees both alternating colors, one of which must be true.`);
@@ -463,37 +488,40 @@ const STORAGE_KEY = 'sudoku_studio_pro_state_v1';
   // XY-Chain: successive bivalue cells pass a forced truth along shared peer candidates.
   function findXYChain(cands) {
     const cells=Array.from({length:81},(_,i)=>i).filter(i=>cands[i].length===2);
-    const peerSets=Array.from({length:81},(_,i)=>new Set(getPeers(i)));
-    const maxLength=9;
-    for(const start of cells) for(const target of cands[start]) {
-      const outgoing=cands[start].find(d=>d!==target);
-      function walk(current, digit, path) {
-        if(path.length>=3 && digit===target && current!==start) {
-          const end=current;
-          const elims=[...peerSets[start]].filter(i=>i!==end && !path.includes(i) && peerSets[end].has(i) && cands[i].includes(target));
-          if(elims.length) return elimHint('XY-Chain',path,elims,[target],
-            `Bivalue chain ${path.map(cellLabel).join(' → ')} forces ${target} at one of its endpoints. Any cell seeing both endpoints cannot contain ${target}.`);
+    const maxLength=9, maxVisits=90000;
+    let visits=0;
+    for(const start of cells) {
+      if(visits>=maxVisits) break;
+      for(const target of cands[start]) {
+        const outgoing=cands[start].find(d=>d!==target);
+        function walk(current, digit, path) {
+          if(++visits>maxVisits) return null;
+          if(path.length>=3 && digit===target && current!==start) {
+            const end=current;
+            const elims=PEERS[start].filter(i=>i!==end && !path.includes(i) && PEER_SETS[end].has(i) && cands[i].includes(target));
+            if(elims.length) return elimHint('XY-Chain',path,elims,[target],
+              `Bivalue chain ${path.map(cellLabel).join(' → ')} forces ${target} at one of its endpoints. Any cell seeing both endpoints cannot contain ${target}.`);
+          }
+          if(path.length>=maxLength || visits>=maxVisits) return null;
+          for(const next of cells) {
+            if(path.includes(next) || !PEER_SETS[current].has(next) || !cands[next].includes(digit)) continue;
+            const nextDigit=cands[next].find(d=>d!==digit);
+            const result=walk(next,nextDigit,[...path,next]);
+            if(result) return result;
+          }
+          return null;
         }
-        if(path.length>=maxLength) return null;
-        for(const next of cells) {
-          if(path.includes(next) || !peerSets[current].has(next) || !cands[next].includes(digit)) continue;
-          const nextDigit=cands[next].find(d=>d!==digit);
-          const result=walk(next,nextDigit,[...path,next]);
-          if(result) return result;
-        }
-        return null;
+        const result=walk(start,outgoing,[start]);
+        if(result) return result;
       }
-      const result=walk(start,outgoing,[start]);
-      if(result) return result;
     }
     return null;
   }
   // W-Wing: matching bivalue endpoints, linked by a conjugate pair of one digit.
   function findWWing(cands,houses) {
     const cells=Array.from({length:81},(_,i)=>i).filter(i=>cands[i].length===2);
-    const peers=Array.from({length:81},(_,i)=>new Set(getPeers(i)));
     for(const [a,b] of combos(cells,2)) {
-      if(peers[a].has(b) || cands[a][0]!==cands[b][0] || cands[a][1]!==cands[b][1]) continue;
+      if(PEER_SETS[a].has(b) || cands[a][0]!==cands[b][0] || cands[a][1]!==cands[b][1]) continue;
       for(const linkDigit of cands[a]) {
         const eliminateDigit=cands[a].find(d=>d!==linkDigit);
         for(const house of houses) {
@@ -501,8 +529,8 @@ const STORAGE_KEY = 'sudoku_studio_pro_state_v1';
           if(spots.length!==2) continue;
           const [x,y]=spots;
           if(x===a || x===b || y===a || y===b) continue;
-          if(!((peers[a].has(x)&&peers[b].has(y)) || (peers[a].has(y)&&peers[b].has(x)))) continue;
-          const elims=[...peers[a]].filter(i=>i!==b && peers[b].has(i) && cands[i].includes(eliminateDigit));
+          if(!((PEER_SETS[a].has(x)&&PEER_SETS[b].has(y)) || (PEER_SETS[a].has(y)&&PEER_SETS[b].has(x)))) continue;
+          const elims=PEERS[a].filter(i=>i!==b && PEER_SETS[b].has(i) && cands[i].includes(eliminateDigit));
           if(elims.length) return elimHint('W-Wing',[a,b,x,y],elims,[eliminateDigit],
             `${cellLabel(a)} and ${cellLabel(b)} both contain {${cands[a].join(', ')}}. The strong link for ${linkDigit} in ${house.name} forces ${eliminateDigit} into at least one wing, removing it from cells seeing both.`);
         }
@@ -532,7 +560,6 @@ const STORAGE_KEY = 'sudoku_studio_pro_state_v1';
       for(const [a,b] of combos(spots,2)) connect(weak,idByKey.get(`${a}:${d}`),idByKey.get(`${b}:${d}`));
       if(spots.length===2) connect(strong,idByKey.get(`${spots[0]}:${d}`),idByKey.get(`${spots[1]}:${d}`));
     }
-    const peerSets=Array.from({length:81},(_,i)=>new Set(getPeers(i)));
     // Bound exploration to keep hints responsive even on candidate-dense boards.
     let visits=0;
     const maxVisits=90000, maxEdges=7;
@@ -551,7 +578,7 @@ const STORAGE_KEY = 'sudoku_studio_pro_state_v1';
               const extras=cands[first.cell].filter(d=>d!==first.digit && d!==end.digit);
               if(extras.length) return elimHint('AIC (Type 2: Same Cell)',pathCells,[first.cell],extras,
                 `Alternating chain ${chain} proves that ${cellLabel(first.cell)} contains either ${first.digit} or ${end.digit}.`);
-            } else if(peerSets[first.cell].has(end.cell)) {
+            } else if(PEER_SETS[first.cell].has(end.cell)) {
               // Either endpoint is true. Therefore the other endpoint's digit
               // cannot appear in its peer cell. Never eliminate a chain node.
               const choices=[
@@ -567,9 +594,9 @@ const STORAGE_KEY = 'sudoku_studio_pro_state_v1';
               }
             }
           }
-          if(end.digit===first.digit && end.cell!==first.cell && !peerSets[first.cell].has(end.cell)) {
+          if(end.digit===first.digit && end.cell!==first.cell && !PEER_SETS[first.cell].has(end.cell)) {
             const pathCells=[...new Set(path.map(id=>nodes[id].cell))];
-            const elims=[...peerSets[first.cell]].filter(i=>peerSets[end.cell].has(i) && !pathCells.includes(i) && cands[i].includes(first.digit));
+            const elims=PEERS[first.cell].filter(i=>PEER_SETS[end.cell].has(i) && !pathCells.includes(i) && cands[i].includes(first.digit));
             if(elims.length) {
               const chain=path.map(id=>`${cellLabel(nodes[id].cell)}(${nodes[id].digit})`).join(' → ');
               return elimHint('AIC (Type 1)',pathCells,elims,[first.digit],
@@ -907,33 +934,19 @@ const STORAGE_KEY = 'sudoku_studio_pro_state_v1';
     renderAll();
   }
   
-  function getPeers(idx) {
-    const peers = new Set();
-    const r = Math.floor(idx / 9), c = idx % 9;
-    const br = Math.floor(r / 3) * 3, bc = Math.floor(c / 3) * 3;
-    for (let i = 0; i < 9; i++) {
-      peers.add(r * 9 + i);
-      peers.add(i * 9 + c);
-      peers.add((br + Math.floor(i / 3)) * 9 + (bc + (i % 3)));
-    }
-    peers.delete(idx);
-    return [...peers];
-  }
-  
-  function inputNumber(num, idx = state.selected) {
+  function inputNumber(num, idx = state.selected, notesOverride = state.notesMode) {
     if (state.paused || state.gameOver || state.won) return;
     if (state.puzzle[idx] !== 0) return;
     const cur = state.board[idx];
-    if (cur && (cur === state.solution[idx] || (!state.notesMode && cur === num))) return;
+    if (cur && (cur === state.solution[idx] || (!notesOverride && cur === num))) return;
     // Block placing or noting a digit once all 9 instances are already on the board
     if (isDigitComplete(num)) return;
   
-    if (state.notesMode && state.board[idx] !== 0) return;
+    if (notesOverride && state.board[idx] !== 0) return;
     clearHint();
     pushHistory();
   
-    if (state.notesMode) {
-      if (state.board[idx] !== 0) return;
+    if (notesOverride) {
       const pos = state.notes[idx].indexOf(num);
       if (pos === -1) state.notes[idx].push(num);
       else state.notes[idx].splice(pos, 1);
@@ -944,7 +957,7 @@ const STORAGE_KEY = 'sudoku_studio_pro_state_v1';
       if (num === state.solution[idx]) celebrate(idx);
       state.notes[idx] = [];
       if (num === state.solution[idx]) {
-        for (const p of getPeers(idx)) {
+        for (const p of PEERS[idx]) {
           state.notes[p] = state.notes[p].filter(n => n !== num);
         }
         checkVictory();
@@ -1061,15 +1074,18 @@ const STORAGE_KEY = 'sudoku_studio_pro_state_v1';
   }
   function practicePosition([text, k]) {
     const saved = { board: state.board, notes: state.notes, solution: state.solution };
-    const puzzle = [...text].map(Number), solution = [...puzzle];
-    solveBacktrack(solution);
-    state.board = [...puzzle]; state.solution = solution;
-    state.notes = puzzle.map((v, i) => v ? [] : getValidCandidatesForGrid(puzzle, i));
-    for (let n = 0; n < k; n++) applyStep(findLogicHint());
-    const h = findLogicHint(), board = [...state.board];
-    const notes = state.notes.map((list, i) => board[i] ? [] : list.filter(d => getValidCandidatesForGrid(board, i).includes(d)));
-    Object.assign(state, saved);
-    return { h, board, notes };
+    try {
+      const puzzle = [...text].map(Number), solution = [...puzzle];
+      solveBacktrack(solution);
+      state.board = [...puzzle]; state.solution = solution;
+      state.notes = puzzle.map((v, i) => v ? [] : getValidCandidatesForGrid(puzzle, i));
+      for (let n = 0; n < k; n++) applyStep(findLogicHint());
+      const h = findLogicHint(), board = [...state.board];
+      const notes = state.notes.map((list, i) => board[i] ? [] : list.filter(d => getValidCandidatesForGrid(board, i).includes(d)));
+      return { h, board, notes };
+    } finally {
+      Object.assign(state, saved);
+    }
   }
   function leavePractice() {
     const saved = prefs.stash;
@@ -1117,9 +1133,13 @@ const STORAGE_KEY = 'sudoku_studio_pro_state_v1';
   
   function findHint() {
     const notes = state.notes;
-    state.notes = notes.map(() => []);
-    let h = findLogicHint();  // from the board alone, so the reason given is true
-    state.notes = notes;
+    let h;
+    try {
+      state.notes = notes.map(() => []);
+      h = findLogicHint();  // from the board alone, so the reason given is true
+    } finally {
+      state.notes = notes;
+    }
     if (h && (h.type === 'eliminate' || /Reveal/.test(h.technique))) {
       h = findLogicHint();
       if (h && state.board.some((v, i) => !v && notes[i].length && getValidCandidatesForGrid(state.board, i).some(d => !notes[i].includes(d)))) h.desc += ' (This goes by your notes.)';
@@ -1185,6 +1205,7 @@ const STORAGE_KEY = 'sudoku_studio_pro_state_v1';
   }
   
   function renderAll() {
+    beforeRenderHooks.forEach(fn => fn());
     if (prefs.theme === 'auto') { prefs.theme = autoTheme(); savePrefs(); }  // first visit, or saved by the removed Auto option
     document.documentElement.setAttribute('data-skin', prefs.theme);
     document.documentElement.setAttribute('data-font', prefs.font);
@@ -1223,6 +1244,7 @@ const STORAGE_KEY = 'sudoku_studio_pro_state_v1';
     renderProgress();
     renderAssistant();
     renderOverlay();
+    afterRenderHooks.forEach(fn => fn());
   }
   
   let assistantStep = 0;
@@ -1259,22 +1281,57 @@ const STORAGE_KEY = 'sudoku_studio_pro_state_v1';
     document.getElementById('assistantNextBtn').disabled = assistantStep >= lines.length - 1;
     document.getElementById('assistantApplyBtn').disabled = !h.revealed || state.paused || state.gameOver || state.won;
   }
-  function renderBoard() {
+  let boardCells = null;
+  function ensureBoardCells() {
     const boardEl = document.getElementById('board');
+    if (boardCells && boardEl.children.length === 81) return boardCells;
     boardEl.innerHTML = '';
-  
-    const selVal = state.numberFirst && state.activeDigit
-      ? state.activeDigit
-      : state.board[state.selected];
-    const peers = new Set(getPeers(state.selected));
-    const h = state.currentHint?.revealed ? state.currentHint : null;
-  
+    boardCells = [];
     for (let i = 0; i < 81; i++) {
       const r = Math.floor(i / 9), c = i % 9;
       const cell = document.createElement('div');
       cell.className = 'cell';
+      cell.dataset.idx = i;
       cell.dataset.r = r;
       cell.dataset.c = c;
+      cell.setAttribute('role', 'gridcell');
+      boardEl.appendChild(cell);
+      boardCells.push(cell);
+    }
+    if (!boardEl.dataset.wired) {
+      boardEl.dataset.wired = '1';
+      boardEl.addEventListener('click', e => {
+        const cell = e.target.closest('.cell');
+        if (!cell) return;
+        const i = Number(cell.dataset.idx);
+        state.selected = i;
+        if (state.numberFirst && state.activeDigit) inputNumber(state.activeDigit, i);
+        renderAll();
+      });
+      boardEl.addEventListener('animationend', e => {
+        if (e.animationName === 'doneFlash') e.target.classList.remove('done-flash');
+      });
+    }
+    return boardCells;
+  }
+  function renderBoard() {
+    const boardEl = document.getElementById('board');
+    const cells = ensureBoardCells();
+    const keepFocus = boardEl.contains(document.activeElement);
+  
+    const selVal = state.numberFirst && state.activeDigit
+      ? state.activeDigit
+      : state.board[state.selected];
+    const peers = PEER_SETS[state.selected];
+    const h = state.currentHint?.revealed ? state.currentHint : null;
+    const effectiveCands = h?.type === 'eliminate' ? getEffectiveCandidates() : null;
+  
+    for (let i = 0; i < 81; i++) {
+      const r = Math.floor(i / 9), c = i % 9;
+      const cell = cells[i];
+      const keepFlash = cell.classList.contains('done-flash');
+      cell.className = 'cell';
+      if (keepFlash) cell.classList.add('done-flash');
   
       if (i === state.selected) cell.classList.add('selected');
       else if (!state.numberFirst && peers.has(i)) cell.classList.add('peer');
@@ -1283,14 +1340,17 @@ const STORAGE_KEY = 'sudoku_studio_pro_state_v1';
   
       if (h) {
         if (h.type === 'place' && h.cell === i) cell.classList.add('hint-target');
-        if (h.focusCells && h.focusCells.includes(i)) cell.classList.add('hint-target', h.type === 'eliminate' ? 'hint-pattern' : 'hint-target');
+        if (h.focusCells && h.focusCells.includes(i)) {
+          cell.classList.add('hint-target');
+          if (h.type === 'eliminate') cell.classList.add('hint-pattern');
+        }
         if (h.elimCells && h.elimCells.includes(i)) cell.classList.add('hint-elim');
       }
   
       const val = state.board[i];
       const inFocus = h?.type === 'eliminate' && h.focusCells.includes(i);
       const inElim = h?.type === 'eliminate' && h.elimCells.includes(i);
-      const shown = (inFocus || inElim) ? getEffectiveCandidates()[i] : state.notes[i];
+      const shown = (inFocus || inElim) ? effectiveCands[i] : state.notes[i];
       if (val !== 0) {
         cell.textContent = val;
         if (state.puzzle[i] !== 0) cell.classList.add('given');
@@ -1299,6 +1359,7 @@ const STORAGE_KEY = 'sudoku_studio_pro_state_v1';
           if (val !== state.solution[i]) cell.classList.add('error');
         }
       } else if (shown && shown.length > 0) {
+        cell.textContent = '';
         const ng = document.createElement('div');
         ng.className = 'notes-grid';
         for (let d = 1; d <= 9; d++) {
@@ -1313,18 +1374,15 @@ const STORAGE_KEY = 'sudoku_studio_pro_state_v1';
           ng.appendChild(sp);
         }
         cell.appendChild(ng);
+      } else {
+        cell.textContent = '';
       }
   
-      cell.setAttribute('role', 'button');
+      cell.tabIndex = i === state.selected ? 0 : -1;
+      cell.setAttribute('aria-selected', i === state.selected ? 'true' : 'false');
       cell.setAttribute('aria-label', `Row ${r + 1}, column ${c + 1}, ${val ? val + (state.puzzle[i] ? ', given' : val !== state.solution[i] ? ', wrong' : '') : shown?.length ? 'notes ' + shown.join(' ') : 'empty'}`);
-      cell.addEventListener('click', () => {
-        state.selected = i;
-        if (state.numberFirst && state.activeDigit) inputNumber(state.activeDigit, i);
-        renderAll();
-      });
-  
-      boardEl.appendChild(cell);
     }
+    if (keepFocus) cells[state.selected]?.focus();
   }
   
   function renderNumpad() {
@@ -1343,8 +1401,11 @@ const STORAGE_KEY = 'sudoku_studio_pro_state_v1';
       const btn = document.createElement('button');
       btn.className = 'num-btn';
       btn.disabled = complete;
+      const isActive = state.numberFirst && state.activeDigit === d;
       if (complete) btn.classList.add('completed');
-      if (state.numberFirst && state.activeDigit === d) btn.classList.add('num-first-active');
+      if (isActive) btn.classList.add('num-first-active');
+      if (state.numberFirst) btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+      btn.setAttribute('aria-label', `Digit ${d}, ${complete ? 'complete' : rem + ' left'}`);
   
       btn.innerHTML = `<span class="num-val">${d}</span><span class="num-rem">${complete ? 'Done' : rem + ' left'}</span>`;
       btn.addEventListener('click', () => {
@@ -1412,6 +1473,11 @@ const STORAGE_KEY = 'sudoku_studio_pro_state_v1';
   
   // --- Modals ---
   // In-page dialog: alert, confirm and prompt do nothing on hosted pages
+  let lastModalTrigger = null;
+  function showModal(el) {
+    if (!document.querySelector('.modal-backdrop.show')) lastModalTrigger = document.activeElement;
+    el.classList.add('show');
+  }
   function ask(text, { onYes, copy } = {}) {
     const get = id => document.getElementById(id), box = get('askModal'), field = get('askCopy');
     get('askText').textContent = text;
@@ -1419,12 +1485,18 @@ const STORAGE_KEY = 'sudoku_studio_pro_state_v1';
     get('askNo').hidden = !onYes;
     get('askYes').onclick = () => { box.classList.remove('show'); onYes?.(); };
     get('askNo').onclick = () => box.classList.remove('show');
-    box.classList.add('show');
+    showModal(box);
     if (copy) field.select(); else get(onYes ? 'askNo' : 'askYes').focus();
   }
   
   function closeModals() {
+    const wasOpen = document.querySelector('.modal-backdrop.show');
     document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.remove('show'));
+    if (wasOpen && lastModalTrigger?.focus) {
+      const target = lastModalTrigger;
+      lastModalTrigger = null;
+      if (document.contains(target)) target.focus();
+    }
   }
   
   function openStatsModal() {
@@ -1438,13 +1510,13 @@ const STORAGE_KEY = 'sudoku_studio_pro_state_v1';
       const avg = s.won > 0 ? formatTime(Math.round(s.totalTime / s.won)) : '--:--';
       tbody.innerHTML += `<tr><td><strong>${d}</strong></td><td>${s.played}</td><td>${s.won}</td><td>${winPct}</td><td>${best}</td><td>${avg}</td></tr>`;
     }
-    document.getElementById('statsModal').classList.add('show');
+    showModal(document.getElementById('statsModal'));
   }
   
   function openIoModal() {
     document.getElementById('exportArea').value = state.puzzle.join('');
     document.getElementById('importArea').value = '';
-    document.getElementById('ioModal').classList.add('show');
+    showModal(document.getElementById('ioModal'));
   }
   
   // --- Event Wiring ---
@@ -1546,7 +1618,7 @@ const STORAGE_KEY = 'sudoku_studio_pro_state_v1';
   });
   
   document.getElementById('guideBtn').addEventListener('click', () => {
-    document.getElementById('guideModal').classList.add('show');
+    showModal(document.getElementById('guideModal'));
   });
   
   document.querySelectorAll('.modal-backdrop').forEach(bd => {
@@ -1556,7 +1628,15 @@ const STORAGE_KEY = 'sudoku_studio_pro_state_v1';
   // Keyboard Shortcuts
   document.addEventListener('keydown', e => {
     if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
-    if (e.key === 'Escape') { closeModals(); clearHint(); renderAll(); return; }
+    if (e.key === 'Escape') {
+      if (document.querySelector('.modal-backdrop.show')) {
+        closeModals();
+        return;
+      }
+      clearHint();
+      renderAll();
+      return;
+    }
     if (document.querySelector('.modal-backdrop.show')) return;
     if (e.code === 'Space' && !(tabbing && e.target.closest('button'))) { e.preventDefault(); togglePause(); return; }
     if (state.paused || state.gameOver || state.won) return;
@@ -1634,7 +1714,7 @@ const STORAGE_KEY = 'sudoku_studio_pro_state_v1';
       b.onclick = () => { closeModals(); startPractice(name); };
       list.appendChild(b);
     });
-    document.getElementById('practiceModal').classList.add('show');
+    showModal(document.getElementById('practiceModal'));
   });
   
   document.getElementById('practiceNext').addEventListener('click', () => state.practice && startPractice(state.practice.name));

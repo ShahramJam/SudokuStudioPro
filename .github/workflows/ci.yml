@@ -15,19 +15,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
 
       - name: Check JavaScript syntax
         run: |
           shopt -s nullglob
-          files=(js/*.js)
+          files=(js/*.js tests/*.js)
           if [ ${#files[@]} -eq 0 ]; then
-            echo "No JS files found in js/"
+            echo "No JS files found"
             exit 1
           fi
           for f in "${files[@]}"; do
@@ -61,6 +61,22 @@ jobs:
             console.log("Verified", refs.length, "asset reference(s) in index.html");
           '
 
+      - name: Check web manifest JSON
+        run: |
+          node -e '
+            const fs = require("fs");
+            const manifest = JSON.parse(fs.readFileSync("manifest.webmanifest", "utf8"));
+            if (!manifest.name || !Array.isArray(manifest.icons)) {
+              throw new Error("Invalid manifest.webmanifest");
+            }
+            for (const icon of manifest.icons) {
+              if (!fs.existsSync(icon.src)) {
+                throw new Error("Missing manifest icon: " + icon.src);
+              }
+            }
+            console.log("Verified manifest.webmanifest");
+          '
+
       - name: Check CSS files
         run: |
           node -e '
@@ -91,3 +107,6 @@ jobs:
               console.log(`Checked css/${file}`);
             }
           '
+
+      - name: Run smoke tests
+        run: node tests/smoke.js

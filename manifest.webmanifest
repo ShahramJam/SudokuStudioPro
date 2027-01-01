@@ -1,0 +1,17 @@
+{
+  "name": "Sudoku Studio Pro",
+  "short_name": "Sudoku Pro",
+  "description": "Dependency-free Sudoku with Easy to Extreme puzzles, Daily Challenge, step-by-step logic hints, practice mode, replay, and ghost racing.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f4f6f9",
+  "theme_color": "#2563eb",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

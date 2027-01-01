@@ -5,7 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Sudoku Studio Pro</title>
   <meta name="claude:search" content="A Sudoku game with Easy to Extreme puzzles and a Daily Challenge. Players fill the grid, pencil in notes, ask for step-by-step logic hints and track their statistics. They can also practise solving techniques one at a time. It has light, dark, sepia, high contrast, color-blind, forest and ocean themes.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#2563eb">
   <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/dial-lens.css">
+  <link rel="stylesheet" href="css/journey.css">
+  <link rel="stylesheet" href="css/replay.css">
+  <link rel="stylesheet" href="css/ghost.css">
   </head>
   <body>
   
@@ -64,7 +71,7 @@
   </div>
   <div class="main-layout">
     <div class="board-wrap">
-      <div class="board" id="board"></div>
+      <div class="board" id="board" role="grid" aria-label="Sudoku board"></div>
       <div class="pause-overlay" id="pauseOverlay">
         <h2 id="overlayTitle">Game Paused</h2>
         <p id="overlaySub">Timer stopped while paused.</p>
@@ -117,8 +124,8 @@
   
   <!-- Stats Modal -->
   <div class="modal-backdrop" id="statsModal">
-    <div class="modal">
-      <h2>Player Statistics</h2>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="statsTitle">
+      <h2 id="statsTitle">Player Statistics</h2>
       <p id="streakSummary" style="font-weight:600;"></p>
       <table>
         <thead>
@@ -135,8 +142,8 @@
   
   <!-- Import / Export Modal -->
   <div class="modal-backdrop" id="ioModal">
-    <div class="modal">
-      <h2>Import / Export 81-Char Puzzle</h2>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="ioTitle">
+      <h2 id="ioTitle">Import / Export 81-Char Puzzle</h2>
       <p style="font-size:0.85rem;color:var(--text-muted);">Share or load any 81-character string (use 0 or . for blanks).</p>
       <label><strong>Puzzle String (starting clues):</strong></label>
       <textarea id="exportArea" readonly></textarea>
@@ -153,8 +160,8 @@
   
   <!-- Techniques Guide Modal -->
   <div class="modal-backdrop" id="guideModal">
-    <div class="modal">
-      <h2>Logic Hint Techniques Supported</h2>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
+      <h2 id="guideTitle">Logic Hint Techniques Supported</h2>
       <p><strong>1. Naked Single:</strong> A cell has only one possible candidate digit left after checking its row, column, and 3&times;3 box.</p>
       <p><strong>2. Hidden Single:</strong> Within a row, column, or 3&times;3 box, a digit can only fit into one single cell.</p>
       <p><strong>3. Pointing Pair / Triple (Locked Candidates):</strong> When all candidates for a digit inside a 3&times;3 box lie along the same row or column, that digit can be eliminated from the rest of that row or column outside the box.</p>
@@ -181,7 +188,7 @@
   </div>
   
   <div class="modal-backdrop" id="practiceModal">
-    <div class="modal"><h3>Practice a technique</h3>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="practiceTitle"><h3 id="practiceTitle">Practice a technique</h3>
       <div id="practiceList" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px"></div>
       <button onclick="closeModals()" style="margin-top:12px">Close</button>
     </div>
@@ -194,13 +201,9 @@
     </div>
   </div>
   <script src="js/core.js"></script>
-  <link rel="stylesheet" href="css/dial-lens.css">
 <script src="js/dial-lens.js"></script>
-<link rel="stylesheet" href="css/journey.css">
 <script src="js/journey.js"></script>
-<link rel="stylesheet" href="css/replay.css">
 <script src="js/replay.js"></script>
-<link rel="stylesheet" href="css/ghost.css">
 <script src="js/ghost.js"></script>
 </body>
   </html>
