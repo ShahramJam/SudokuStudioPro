@@ -33,3 +33,9 @@
   journeyBtn.onclick=()=>{prefs.journey=!prefs.journey;savePrefs();paint();if(prefs.journey)show()};
   paint();if(prefs.journey)show();
 })();
+
+// Leaving practice for another puzzle restores the real game first, so okToDiscard can protect it
+(() => {
+  const discard=okToDiscard;
+  okToDiscard=proceed=>{if(state.practice)leavePractice();discard(proceed)};
+})();
